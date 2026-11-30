@@ -6,7 +6,7 @@ import path from "node:path";
 import { execFileSync } from "node:child_process";
 import { stringify } from "yaml";
 import { initializeProject } from "../src/init.js";
-import { runProjectCheck, validateAgainstSchema } from "../src/check.js";
+import { findUnsupportedKeywords, runProjectCheck, validateAgainstSchema } from "../src/check.js";
 
 const NOW = new Date("2026-12-01T12:00:00Z");
 
@@ -44,6 +44,17 @@ test("schema subset validates types, enums, formats, required and additional pro
   assert.ok(errors.some(e => e.includes("unsupported field c")));
   assert.ok(validateAgainstSchema(schema, { a: ["2026-13-45x"] }).some(e => e.includes("invalid date")));
   assert.ok(validateAgainstSchema(schema, {}).some(e => e.includes("missing required a")));
+});
+
+test("conditional keywords are enforced and unknown keywords are rejected", () => {
+  const schema = { type: "object", allOf: [{ if: { properties: { p: { const: "x" } }, required: ["p"] }, then: { required: ["basis"] } }] };
+  assert.deepEqual(validateAgainstSchema(schema, { p: "y" }), []);
+  assert.ok(validateAgainstSchema(schema, { p: "x" }).some(e => e.includes("missing required basis")));
+  assert.deepEqual(findUnsupportedKeywords({ properties: { a: { oneOf: [] } }, $defs: { d: { not: {} } } }), ["#/properties/a/oneOf", "#/$defs/d/not"]);
+  const dir = new URL("../schemas/", import.meta.url);
+  for (const file of fs.readdirSync(dir).filter(name => name.endsWith(".schema.json"))) {
+    assert.deepEqual(findUnsupportedKeywords(JSON.parse(fs.readFileSync(new URL(file, dir), "utf8"))), [], file);
+  }
 });
 
 test("freshly initialized project passes; schema violations fail", () => {

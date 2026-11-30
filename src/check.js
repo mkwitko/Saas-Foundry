@@ -31,7 +31,28 @@ function typeOf(value) {
   return typeof value;
 }
 
-// ponytail: subset of JSON Schema 2020-12 covering the keywords used in schemas/*.json; swap for ajv if schemas grow combinators.
+const SUPPORTED_KEYWORDS = new Set([
+  "$schema", "$id", "$comment", "$defs", "$ref", "title", "description", "default", "examples",
+  "type", "const", "enum", "minLength", "maxLength", "pattern", "format", "minimum", "maximum",
+  "minItems", "maxItems", "uniqueItems", "items", "required", "properties", "additionalProperties",
+  "allOf", "if", "then", "else"
+]);
+
+// Lists keywords the validator would silently ignore, so a schema can never pass unchecked.
+export function findUnsupportedKeywords(schema, at = "#") {
+  if (typeof schema !== "object" || schema === null) return [];
+  const found = Object.keys(schema).filter(key => !SUPPORTED_KEYWORDS.has(key)).map(key => `${at}/${key}`);
+  const children = [
+    ...Object.entries(schema.properties ?? {}).map(([key, child]) => [child, `${at}/properties/${key}`]),
+    ...Object.entries(schema.$defs ?? {}).map(([key, child]) => [child, `${at}/$defs/${key}`]),
+    ...(schema.allOf ?? []).map((child, index) => [child, `${at}/allOf/${index}`]),
+    ...["items", "additionalProperties", "if", "then", "else"].map(key => [schema[key], `${at}/${key}`])
+  ];
+  for (const [child, path] of children) found.push(...findUnsupportedKeywords(child, path));
+  return found;
+}
+
+// ponytail: subset of JSON Schema 2020-12 covering the keywords used in schemas/*.json; findUnsupportedKeywords rejects anything else. Swap for ajv if schemas need oneOf/anyOf.
 export function validateAgainstSchema(schema, value, root = schema, at = "$") {
   const errors = [];
   if (schema.$ref) {
@@ -69,6 +90,11 @@ export function validateAgainstSchema(schema, value, root = schema, at = "$") {
       else if (schema.additionalProperties === false) errors.push(`${at}: unsupported field ${key}`);
       else if (typeof schema.additionalProperties === "object") errors.push(...validateAgainstSchema(schema.additionalProperties, child, root, `${at}.${key}`));
     }
+  }
+  for (const sub of schema.allOf ?? []) errors.push(...validateAgainstSchema(sub, value, root, at));
+  if (schema.if) {
+    const branch = validateAgainstSchema(schema.if, value, root, at).length === 0 ? schema.then : schema.else;
+    if (branch) errors.push(...validateAgainstSchema(branch, value, root, at));
   }
   return errors;
 }
@@ -139,6 +165,7 @@ export function runProjectCheck(projectPath, { strict = false, base = null, now 
     catch (error) { errors.push(`Invalid YAML in ${entry.file}: ${error.message}`); continue; }
     data[entry.file] = value;
     const schema = JSON.parse(fs.readFileSync(path.join(SCHEMA_DIR, entry.schema), "utf8"));
+    for (const keyword of findUnsupportedKeywords(schema)) errors.push(`${entry.schema} uses unsupported keyword ${keyword}; the validator would ignore it.`);
     for (const message of validateAgainstSchema(schema, value)) errors.push(`${entry.file} ${message}`);
     const copy = path.join(root, entry.copy);
     if (fs.existsSync(copy) && JSON.stringify(JSON.parse(fs.readFileSync(copy, "utf8"))) !== JSON.stringify(schema)) {
