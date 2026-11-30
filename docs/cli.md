@@ -1,5 +1,7 @@
 # SaaS Foundry CLI v0.2
 
+> Current reference: see `docs/operating-guide.md` for daily use, `foundry check` and project adoption. This file documents the original v0.2 commands.
+
 The first CLI release implements three local commands. It is intentionally deterministic and read-only.
 
 ## Requirements

@@ -218,6 +218,8 @@ See [the full ecosystem register and integration roadmap](docs/ecosystem-and-int
 
 ## Use the Foundry today
 
+Start with [`docs/operating-guide.md`](docs/operating-guide.md): daily requests through the `foundry-operate` skill, the `foundry check` gate, and how to adopt the Foundry in a project. Current capability status: [`docs/audit-2026-11-30.md`](docs/audit-2026-11-30.md).
+
 The first local CLI is now available for read-only repository scanning, deterministic module planning, and manifest diagnostics. See [docs/cli.md](docs/cli.md), [the v0.3 command guide](docs/cli-v0.3.md), and [the v0.4 resource lifecycle guide](docs/cli-v0.4.md).
 
 Install dependencies in the Foundry checkout and link the command:

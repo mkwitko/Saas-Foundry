@@ -11,6 +11,7 @@ test("init bootstraps an empty greenfield project with a project-local Claude sk
     const result = initializeProject({ projectPath: root });
     assert.equal(result.project_mode, "new");
     assert.equal(fs.existsSync(path.join(root, ".claude/skills/foundry-run/SKILL.md")), true);
+    assert.equal(fs.existsSync(path.join(root, ".claude/skills/foundry-operate/SKILL.md")), true);
     assert.equal(fs.existsSync(path.join(root, ".foundry/state.yaml")), true);
     assert.match(fs.readFileSync(path.join(root, ".foundry/state.yaml"), "utf8"), /project_mode: new/);
     assert.equal(fs.existsSync(path.join(root, ".foundry/artifacts.yaml")), true);
