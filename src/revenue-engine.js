@@ -6,7 +6,10 @@ const PAIN = new Set(["observed", "reported", "hypothesis", "unknown"]);
 const PERMISSION = new Set(["explicit", "unknown", "denied", "not_required"]);
 const CHANNEL_STATUS = new Set(["proposed", "running", "completed", "stopped"]);
 const PIPELINE_KEYS = new Set(["schema_version", "updated_at", "leads", "channels"]);
-const LEAD_KEYS = new Set(["id", "organization", "website", "source_url", "segment", "fit", "pain_evidence", "buying_role", "contact_permission", "permission_basis", "stage", "next_action", "next_action_due", "stage_history"]);
+const LEAD_KEYS = new Set(["id", "organization", "website", "source_url", "segment", "fit", "pain_evidence", "buying_role", "contact_permission", "permission_basis", "stage", "next_action", "next_action_due", "stage_history", "source_channel", "problem_tags", "current_solution_tags", "objection_tags", "interest", "demo_at", "price_discussed", "outcome_reason"]);
+const INTEREST = new Set(["high", "medium", "low", "none", "unknown"]);
+const TAG = /^[a-z0-9][a-z0-9-]{1,40}$/;
+const PRICE_KEYS = new Set(["plan", "amount_cents", "currency"]);
 const CHANNEL_KEYS = new Set(["id", "channel", "hypothesis", "status", "primary_metric", "result"]);
 const HISTORY_KEYS = new Set(["stage", "entered_at"]);
 
@@ -20,6 +23,11 @@ function optionalDate(value, label) {
   if (value === null || value === undefined) return;
   nonEmpty(value, label);
   assert(!Number.isNaN(Date.parse(value)), label + " must be a valid date");
+}
+// Tags keep commercial learning countable without free text that could carry personal data.
+function tags(value, label) {
+  if (value === undefined) return;
+  assert(Array.isArray(value) && value.every(item => typeof item === "string" && TAG.test(item)), label + " must be an array of lowercase slug tags");
 }
 function inspectKeys(value, location = "pipeline") {
   if (!value || typeof value !== "object") return;
@@ -55,6 +63,20 @@ export function validateRevenuePipeline(pipeline) {
     if (lead.contact_permission === "not_required") nonEmpty(lead.permission_basis, "lead.permission_basis");
     if (lead.next_action !== null && lead.next_action !== undefined) nonEmpty(lead.next_action, "lead.next_action");
     optionalDate(lead.next_action_due, "lead.next_action_due");
+    optionalDate(lead.demo_at, "lead.demo_at");
+    tags(lead.problem_tags, "lead.problem_tags");
+    tags(lead.current_solution_tags, "lead.current_solution_tags");
+    tags(lead.objection_tags, "lead.objection_tags");
+    if (lead.outcome_reason !== undefined && lead.outcome_reason !== null) assert(typeof lead.outcome_reason === "string" && TAG.test(lead.outcome_reason), "lead.outcome_reason must be a slug tag");
+    if (lead.interest !== undefined) assert(INTEREST.has(lead.interest), "lead.interest is invalid");
+    if (lead.price_discussed !== undefined && lead.price_discussed !== null) {
+      const price = lead.price_discussed;
+      assert(price && typeof price === "object" && !Array.isArray(price), "lead.price_discussed must be an object");
+      for (const key of Object.keys(price)) assert(PRICE_KEYS.has(key), "unsupported price_discussed field: " + key);
+      assert(Number.isInteger(price.amount_cents) && price.amount_cents >= 0, "lead.price_discussed.amount_cents must be a non-negative integer");
+      assert(typeof price.currency === "string" && /^[A-Z]{3}$/.test(price.currency), "lead.price_discussed.currency must be an ISO 4217 code");
+      if (price.plan !== undefined) assert(typeof price.plan === "string" && TAG.test(price.plan), "lead.price_discussed.plan must be a slug tag");
+    }
     if (lead.stage_history !== undefined) {
       assert(Array.isArray(lead.stage_history), "lead.stage_history must be an array");
       for (const item of lead.stage_history) {
@@ -78,7 +100,32 @@ export function validateRevenuePipeline(pipeline) {
     nonEmpty(channel.primary_metric, "channel.primary_metric");
     assert(CHANNEL_STATUS.has(channel.status), "channel.status is invalid");
   }
+  for (const lead of pipeline.leads) {
+    if (lead.source_channel !== undefined && lead.source_channel !== null) assert(channelIds.has(lead.source_channel), "lead.source_channel must reference a channel id: " + lead.source_channel);
+  }
   return pipeline;
+}
+
+function countTags(leads, key) {
+  const counts = new Map();
+  for (const lead of leads) for (const tag of lead[key] ?? []) counts.set(tag, (counts.get(tag) ?? 0) + 1);
+  return [...counts.entries()].map(([tag, count]) => ({ tag, count })).sort((a, b) => b.count - a.count || a.tag.localeCompare(b.tag));
+}
+
+// Numerator and denominator stay explicit; no rates at pilot volume.
+function groupOutcomes(leads, keyOf) {
+  const groups = new Map();
+  for (const lead of leads) {
+    const key = keyOf(lead);
+    if (key === null) continue;
+    const group = groups.get(key) ?? { key, leads: 0, demos: 0, won: 0, lost: 0 };
+    group.leads += 1;
+    if (lead.demo_at || ["demo", "proposal", "won"].includes(lead.stage)) group.demos += 1;
+    if (lead.stage === "won") group.won += 1;
+    if (lead.stage === "lost") group.lost += 1;
+    groups.set(key, group);
+  }
+  return [...groups.values()].sort((a, b) => b.leads - a.leads || String(a.key).localeCompare(String(b.key)));
 }
 
 function isQualified(lead) {
@@ -154,6 +201,12 @@ export function buildRevenueReport({ pipeline, now = new Date() }) {
     bottleneck,
     permission_issues: permissionIssues.map(lead => ({ id: lead.id, organization: lead.organization, stage: lead.stage, contact_permission: lead.contact_permission })),
     next_actions: nextActions.slice(0, 10),
+    by_source: groupOutcomes(leads, lead => lead.source_channel ?? "unrecorded"),
+    by_price: groupOutcomes(leads, lead => lead.price_discussed ? `${lead.price_discussed.plan ?? "plan"} ${lead.price_discussed.currency} ${(lead.price_discussed.amount_cents / 100).toFixed(2)}` : null),
+    problems: countTags(leads, "problem_tags"),
+    current_solutions: countTags(leads, "current_solution_tags"),
+    objections: countTags(leads, "objection_tags"),
+    outcome_reasons: countTags(leads.map(lead => ({ tags: lead.outcome_reason ? [lead.outcome_reason] : [] })), "tags"),
     channel_experiments: channelSummary,
     measurement_limits: [
       leads.length < 10 ? "Low volume: inspect each account individually; do not infer statistical significance." : "Account count alone does not establish a representative sample.",
@@ -191,6 +244,15 @@ export function formatRevenueMarkdown(report) {
   ];
   if (!report.next_actions.length) lines.push("No active lead actions.");
   for (const item of report.next_actions) lines.push("- **" + item.priority + " — " + item.organization + ":** " + item.action + " (" + item.reason + ")");
+  const table = (title, rows) => {
+    if (!rows.length) return;
+    lines.push("", "## " + title, "", "| Group | Leads | Demos | Won | Lost |", "|---|---:|---:|---:|---:|", ...rows.map(row => `| ${row.key} | ${row.leads} | ${row.demos} | ${row.won} | ${row.lost} |`));
+  };
+  table("By source", report.by_source ?? []);
+  table("By price discussed", report.by_price ?? []);
+  for (const [title, rows] of [["Problems", report.problems], ["Current solutions", report.current_solutions], ["Objections", report.objections], ["Outcome reasons", report.outcome_reasons]]) {
+    if (rows?.length) lines.push("", "## " + title, "", ...rows.map(row => `- ${row.tag}: ${row.count}`));
+  }
   lines.push("", "## Channel experiments", "");
   if (!report.channel_experiments.length) lines.push("No channel experiments recorded.");
   for (const channel of report.channel_experiments) lines.push("- " + channel.channel + " [" + channel.status + "]: " + channel.hypothesis + " — metric: " + channel.primary_metric);

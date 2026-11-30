@@ -90,3 +90,23 @@ test("rejects invalid stage, permission and channel status", () => {
   data.channels[0].status = "launched";
   assert.throws(() => validateRevenuePipeline(data), /channel.status/);
 });
+
+test("records commercial learning as tags and groups outcomes by source and price without rates", () => {
+  const data = pipeline();
+  Object.assign(data.leads[0], { source_channel: "referrals", problem_tags: ["missed-messages"], current_solution_tags: ["manual-whatsapp"], objection_tags: ["trust-ai", "price"], interest: "high", demo_at: "2026-11-28", price_discussed: { plan: "agenda", amount_cents: 24700, currency: "BRL" }, stage: "won" });
+  Object.assign(data.leads[2], { source_channel: "referrals", objection_tags: ["price"], price_discussed: { plan: "agenda", amount_cents: 29700, currency: "BRL" }, stage: "lost", outcome_reason: "price" });
+  const report = buildRevenueReport({ pipeline: data, now: new Date("2026-11-30T12:00:00Z") });
+  assert.deepEqual(report.by_source.find(row => row.key === "referrals"), { key: "referrals", leads: 2, demos: 1, won: 1, lost: 1 });
+  assert.equal(report.by_price.length, 2);
+  assert.deepEqual(report.objections[0], { tag: "price", count: 2 });
+  assert.deepEqual(report.outcome_reasons, [{ tag: "price", count: 1 }]);
+
+  data.leads[0].objection_tags = ["Patient said she was worried"];
+  assert.throws(() => validateRevenuePipeline(data), /slug tags/);
+  data.leads[0].objection_tags = ["price"];
+  data.leads[0].source_channel = "cold-list";
+  assert.throws(() => validateRevenuePipeline(data), /reference a channel id/);
+  data.leads[0].source_channel = "referrals";
+  data.leads[0].price_discussed = { amount_cents: 247.5, currency: "BRL" };
+  assert.throws(() => validateRevenuePipeline(data), /amount_cents/);
+});

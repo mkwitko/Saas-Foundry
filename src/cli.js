@@ -19,6 +19,7 @@ import { readCustomerIntelligenceInput, formatCustomerIntelligenceMarkdown } fro
 import { getArtifactWorkspaceReport, loadArtifactWorkspace, buildArtifactHandoffPlan } from "./artifact-orchestration.js";
 import { buildImprovementReport, formatImprovementMarkdown } from "./continuous-improvement.js";
 import { buildRevenueReport, formatRevenueMarkdown } from "./revenue-engine.js";
+import { runProjectCheck, formatCheckMarkdown } from "./check.js";
 
 const FOUNDRY_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const [command, ...rest] = process.argv.slice(2);
@@ -52,6 +53,7 @@ Usage:
   foundry artifacts validate|status <project-path> [--format json|md]
   foundry artifacts plan <project-path> --changed <artifact-id[,artifact-id...]> [--format json|md]
   foundry improve report <project-path> [--input <sanitized-summary.json>] [--format json|md]
+  foundry check <project-path> [--strict] [--base <git-ref>] [--format json|md]
   foundry revenue report <project-path> [--input <company-pipeline.yaml>] [--format json|md]
 
 Run tasks:
@@ -75,7 +77,7 @@ function parseArgs(args) {
   for(let i=0;i<args.length;i++){
     const arg=args[i];
     if(arg==="--strict" || arg==="--execute" || arg==="--reviewed" || arg==="--allow-scripts"){ options[arg.slice(2)]=true; continue; }
-    if(["--format","--out","--scan","--foundry","--previous","--module","--stage","--bottleneck","--capacity","--resource","--from","--source-path","--target","--commit","--license","--agent","--timeout-ms","--mode","--dir","--task","--limit","--base-url","--input","--changed"].includes(arg)){
+    if(["--format","--out","--scan","--foundry","--previous","--module","--stage","--bottleneck","--capacity","--resource","--from","--source-path","--target","--commit","--license","--agent","--timeout-ms","--mode","--dir","--task","--limit","--base-url","--input","--changed","--base"].includes(arg)){
       if(!args[i+1] || args[i+1].startsWith("--")) throw new Error(`Option ${arg} requires a value.`);
       options[arg.slice(2)]=args[++i];
       continue;
@@ -152,6 +154,16 @@ async function main(){
     process.stdout.write(usage()); return;
   }
   const {positional,options}=parseArgs(rest);
+  if(command==="check") {
+    const [projectPath, ...extra] = positional;
+    if(!projectPath || extra.length) throw new Error("Usage: check <project-path> [--strict] [--base <git-ref>] [--format json|md].");
+    const report=runProjectCheck(projectPath,{strict:Boolean(options.strict),base:options.base ?? null});
+    const format=options.format ?? "md";
+    if(!["json","md"].includes(format)) throw new Error("--format must be json or md.");
+    process.stdout.write(format==="json" ? JSON.stringify(report,null,2)+"\n" : formatCheckMarkdown(report));
+    if(!report.ok) process.exitCode=1;
+    return;
+  }
   if(command==="revenue") {
     const [action, projectPath, ...extra] = positional;
     if(action !== "report" || !projectPath || extra.length) throw new Error("Usage: revenue report <project-path> [--input <company-pipeline.yaml>] [--format json|md].");
