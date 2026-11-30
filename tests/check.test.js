@@ -101,7 +101,8 @@ test("governance blocks silent edits to owner-controlled artifacts and accepted 
     fs.writeFileSync(evidencePath, stringify(ledger));
     commitAt(p.root, "2026-11-21T00:00:00Z", "silent change");
     const blocked = runProjectCheck(p.root, { now: NOW, base: "base" });
-    assert.ok(blocked.errors.some(e => e.includes("PRODUCT.md") && e.includes("version bump")));
+    assert.ok(blocked.warnings.some(e => e.includes("PRODUCT.md") && e.includes("version bump")));
+    assert.ok(runProjectCheck(p.root, { now: NOW, base: "base", strict: true }).errors.some(e => e.includes("PRODUCT.md")));
     assert.ok(blocked.errors.some(e => e.includes("DEC-1")));
 
     ledger.decisions[0].decision = "Keep price";
@@ -114,6 +115,7 @@ test("governance blocks silent edits to owner-controlled artifacts and accepted 
     commitAt(p.root, "2026-11-21T01:00:00Z", "recorded change");
     const allowed = runProjectCheck(p.root, { now: NOW, base: "base" });
     assert.deepEqual(allowed.errors, []);
+    assert.ok(!allowed.warnings.some(w => w.includes("version bump")));
   } finally { p.cleanup(); }
 });
 

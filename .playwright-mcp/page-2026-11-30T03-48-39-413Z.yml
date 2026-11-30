@@ -1,0 +1,26 @@
+- generic [ref=f1e2]:
+  - main [ref=f1e3]:
+    - generic [ref=f1e4]:
+      - generic [ref=f1e5]:
+        - img "Consultório Aberto" [ref=f1e6]
+        - generic [ref=f1e10]: Consultório Aberto
+      - generic [ref=f1e11]:
+        - heading "Criar conta" [level=1] [ref=f1e12]
+        - paragraph [ref=f1e13]: Convite para Consultório Teste SMB. Crie seu acesso para começar a configuração.
+      - button "Criar com o Google" [ref=f1e14]
+      - paragraph [ref=f1e15]: ou com e-mail
+      - generic [ref=f1e16]:
+        - generic [ref=f1e17]:
+          - generic [ref=f1e18]: Seu nome
+          - textbox "Seu nome" [ref=f1e19]
+        - generic [ref=f1e20]:
+          - generic [ref=f1e21]: E-mail
+          - textbox "E-mail" [ref=f1e22]: qa-smb01@exemplo.test
+        - generic [ref=f1e23]:
+          - generic [ref=f1e24]: Senha
+          - textbox "Senha" [ref=f1e25]
+          - paragraph [ref=f1e26]: Pelo menos 8 caracteres.
+        - button "Criar conta" [ref=f1e27]
+      - link "Já tenho conta" [ref=f1e28] [cursor=pointer]:
+        - /url: /entrar
+  - region "Notifications alt+T"

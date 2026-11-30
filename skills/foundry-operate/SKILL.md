@@ -70,7 +70,7 @@ Never run a more expensive level than the risk requires. Never mark a level pass
 ## 5. Writing back
 
 - Follow each artifact's `change_policy`: `safe_additive` may be edited; `owner_approval` needs the owner's explicit yes; `propose_only` gets a proposal, not an edit.
-- When a canonical file changes, bump that artifact's `version` and `updated_at` in `.foundry/artifacts.yaml` in the same change. `foundry check --base <ref>` enforces this.
+- When a canonical file changes, bump that artifact's `version` and `updated_at` in `.foundry/artifacts.yaml` in the same change. `foundry check --base <ref>` warns when this is missing.
 - Never edit the text of an accepted decision. Mark it `superseded` and add a new decision with alternatives and evidence.
 - Record new evidence in `.foundry/evidence.yaml` with the correct class. Agent opinions, simulations and synthetic panels are E6 and never market evidence.
 - Record completed work in `.foundry/acceptance.yaml` with named checks and their real results (`passed`, `failed`, `not_run`, `not_applicable`).

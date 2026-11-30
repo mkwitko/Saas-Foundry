@@ -33,7 +33,7 @@ foundry revenue report <project> [--format md|json]
 |---|---|---|
 | default | ledger schema violations, invalid registry, failed acceptance checks, completed experiments without result, pipeline personal-data fields or missing contact permission | stale or missing artifacts, stale evidence, overdue experiments, git drift, `not_run` acceptance checks, diverging schema copies |
 | `--strict` | default errors + every freshness warning above | the rest |
-| `--base <ref>` | adds: owner-controlled canonical file changed without registry `version` bump and `updated_at`; accepted decision deleted or its text changed without being marked `superseded` | — |
+| `--base <ref>` | adds: accepted decision deleted or its text changed without being marked `superseded` | owner-controlled canonical file changed without registry `version` bump and `updated_at` (error with `--strict`) |
 
 Run default mode plus `--base` on pull requests. Run `--strict` on a weekly schedule, so a review date passing never blocks an unrelated pull request.
 

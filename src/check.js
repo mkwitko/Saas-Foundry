@@ -99,10 +99,12 @@ export function findRegistryDrift(root, registry) {
   return { skipped: null, drift };
 }
 
-// Owner-controlled artifacts and accepted decisions must not change silently between base and HEAD.
+// Accepted decisions must never be rewritten in place (error). Owner-controlled documents edited without a
+// registry bump only warn: feature work legitimately touches specs, and blocking it would add busywork.
 export function findGovernanceViolations(root, base, registry, ledger) {
   const errors = [];
-  if (!git(root, ["rev-parse", "--verify", `${base}^{commit}`])) return [`Base ref not found: ${base}`];
+  const warnings = [];
+  if (!git(root, ["rev-parse", "--verify", `${base}^{commit}`])) return { errors: [`Base ref not found: ${base}`], warnings };
   const changed = new Set((git(root, ["diff", "--name-only", `${base}...HEAD`]) ?? "").split("\n").filter(Boolean));
   const baseRegistry = readYamlAt(root, base, ".foundry/artifacts.yaml");
   const baseById = new Map((baseRegistry?.artifacts ?? []).map(item => [item.id, item]));
@@ -110,7 +112,7 @@ export function findGovernanceViolations(root, base, registry, ledger) {
     if (!item.path || !changed.has(item.path) || item.change_policy === "safe_additive") continue;
     const before = baseById.get(item.id);
     if (before && !(Number(item.version) > Number(before.version) && item.updated_at !== before.updated_at)) {
-      errors.push(`${item.path} (${item.id}, ${item.change_policy}) changed without a registry version bump and updated_at.`);
+      warnings.push(`${item.path} (${item.id}, ${item.change_policy}) changed without a registry version bump and updated_at; confirm owner approval and update .foundry/artifacts.yaml.`);
     }
   }
   const baseLedger = readYamlAt(root, base, ".foundry/evidence.yaml");
@@ -121,7 +123,7 @@ export function findGovernanceViolations(root, base, registry, ledger) {
     if (!after) errors.push(`Accepted decision ${before.id} was deleted; mark it superseded and add a new decision instead.`);
     else if (after.decision !== before.decision && after.status !== "superseded") errors.push(`Accepted decision ${before.id} text changed; keep the original, mark it superseded and record a new decision.`);
   }
-  return errors;
+  return { errors, warnings };
 }
 
 export function runProjectCheck(projectPath, { strict = false, base = null, now = new Date() } = {}) {
@@ -159,7 +161,11 @@ export function runProjectCheck(projectPath, { strict = false, base = null, now 
     drift = findRegistryDrift(root, workspace.registry);
     for (const item of drift.drift) (strict ? errors : warnings).push(`Artifact ${item.id}: ${item.path} changed at ${item.last_commit_at}, after registry review ${item.registry_updated_at}.`);
     if (drift.skipped) warnings.push(`Drift detection skipped: ${drift.skipped}.`);
-    if (base) errors.push(...findGovernanceViolations(root, base, workspace.registry, data[".foundry/evidence.yaml"]));
+    if (base) {
+      const governance = findGovernanceViolations(root, base, workspace.registry, data[".foundry/evidence.yaml"]);
+      errors.push(...governance.errors);
+      (strict ? errors : warnings).push(...governance.warnings);
+    }
   } catch (error) { errors.push(error.message); }
 
   const ledger = data[".foundry/evidence.yaml"];
