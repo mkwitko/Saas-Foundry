@@ -74,6 +74,8 @@ export function initializeProject({ projectPath, mode = "auto", agent = "claude"
   const revenueSchema = fs.readFileSync(path.join(ROOT, "schemas/revenue-pipeline.schema.json"), "utf8");
   const revenueTemplate = fs.readFileSync(path.join(ROOT, "templates/revenue-pipeline.yaml"), "utf8");
   const results = targets.map(relative => writeOrUpgradeFoundrySkill(path.join(projectRoot, relative), skill));
+  const operateSkill = fs.readFileSync(path.join(ROOT, "skills/foundry-operate/SKILL.md"), "utf8");
+  for (const relative of targets) results.push(writeIfAbsent(path.join(projectRoot, relative.replace("foundry-run", "foundry-operate")), operateSkill));
   const now = new Date().toISOString();
   const state = `schema_version: "0.1"
 project_id: null

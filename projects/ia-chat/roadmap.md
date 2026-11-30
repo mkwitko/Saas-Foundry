@@ -272,3 +272,19 @@ The first Foundry cycle is documented in the [project-local report](https://gith
 
 Run a measurement and pilot-readiness sprint. Reuse existing first-party tables and product surfaces, define the funnel source map, close the P0 gates, and then execute the already planned permission-based prospect cohort. Do not add a second CRM, new analytics vendor, paid ads, predictive lead scoring or another vertical until real usage and commercial evidence justify them.
 
+
+## Cycle 2 — operational readiness (30 November 2026)
+
+Evidence lives in the project: `.foundry/reports/operational-readiness-2026-11-30.md`, `.foundry/funnel-events.md`, `.foundry/integration-map.md` (ia-chat PR #128).
+
+| Item | Status | Evidence |
+|---|---|---|
+| Foundry validation in CI | Implemented, awaiting validation: `foundry check` gate; the old workflow missed 3 schema errors in `evidence.yaml` | Saas-Foundry #17, ia-chat #128 |
+| M-05 permissions | Implemented, awaiting validation; receptionist access to Results is an owner decision | ia-chat #124 |
+| M-07 reconciliation | Displayed metrics reconciled with a test, 3 mismatches fixed; metrics 2, 4, 7, 11, 15 pending owner decision | ia-chat #125 |
+| SMB-01 browser acceptance | 24/24 combinations with screenshots, owner role | ia-chat #127 |
+| Sprint 0 source map | Done as static map; visitor, lead source after waitlist, churn reason and support are absent; no analytics vendor added | `.foundry/funnel-events.md` |
+| External dependencies | Pending external action: Meta (E-00b), Google (E-00c), Asaas (E-00d), ANPD clauses (E-00e), provider keys (E-00g) | readiness report |
+| Pipeline | Ready for real records with tag-only fields; empty by design | `.foundry/revenue/pipeline.yaml` |
+
+Next: owner closes E-00b/E-00c, decides activation (F-1), and records the first real, permission-safe prospects. Sprint 1 starts when the first prospect is recorded; Sprint 2 when F-1 is decided.

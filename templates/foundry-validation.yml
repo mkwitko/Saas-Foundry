@@ -1,0 +1,53 @@
+# Copy to .github/workflows/foundry-validation.yml in the adopting project.
+# Replace FOUNDRY_COMMIT with a reviewed SaaS Foundry commit SHA and update it deliberately.
+#
+# Pull requests: schema, privacy, acceptance and governance errors fail the job.
+#   Calendar-based staleness only warns, so unrelated PRs are never blocked by a review date.
+# Weekly schedule / manual run: --strict also fails on stale artifacts, stale evidence,
+#   overdue experiments and canonical files edited after their registry review.
+name: SaaS Foundry validation
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "0 11 * * 1"
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # needed for drift detection and --base governance checks
+      - uses: actions/checkout@v4
+        with:
+          repository: mkwitko/Saas-Foundry
+          ref: FOUNDRY_COMMIT
+          path: .tools/Saas-Foundry
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install Foundry CLI dependencies
+        working-directory: .tools/Saas-Foundry
+        run: npm install --ignore-scripts --no-audit --no-fund
+      - name: Foundry check (pull request, with governance)
+        if: github.event_name == 'pull_request'
+        run: node .tools/Saas-Foundry/bin/foundry.js check . --base "origin/${{ github.base_ref }}"
+      - name: Foundry check (main)
+        if: github.event_name == 'push'
+        run: node .tools/Saas-Foundry/bin/foundry.js check .
+      - name: Foundry check (strict freshness review)
+        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+        run: node .tools/Saas-Foundry/bin/foundry.js check . --strict
+      - name: Revenue and improvement reports
+        if: always()
+        run: |
+          node .tools/Saas-Foundry/bin/foundry.js revenue report . >> "$GITHUB_STEP_SUMMARY"
+          node .tools/Saas-Foundry/bin/foundry.js improve report . >> "$GITHUB_STEP_SUMMARY"

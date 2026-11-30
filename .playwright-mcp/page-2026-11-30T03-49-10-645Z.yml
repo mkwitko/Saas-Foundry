@@ -1,0 +1,46 @@
+- generic [ref=f2e2]:
+  - generic [ref=f2e30]:
+    - navigation "Navegação principal" [ref=f2e31]:
+      - generic [ref=f2e32]:
+        - img "Consultório Aberto" [ref=f2e33]
+        - generic [ref=f2e37]:
+          - paragraph [ref=f2e38]: Consultório Teste SMB
+          - paragraph [ref=f2e39]: Consultório Aberto
+      - generic [ref=f2e40]:
+        - list [ref=f2e41]:
+          - listitem [ref=f2e42]:
+            - link "Início" [ref=f2e43] [cursor=pointer]:
+              - /url: /inicio
+          - listitem [ref=f2e48]:
+            - link "Conversas" [ref=f2e49] [cursor=pointer]:
+              - /url: /conversas
+          - listitem [ref=f2e53]:
+            - link "Agenda" [ref=f2e54] [cursor=pointer]:
+              - /url: /agenda
+          - listitem [ref=f2e58]:
+            - link "Clientes" [ref=f2e59] [cursor=pointer]:
+              - /url: /clientes
+        - button "Configurações" [ref=f2e68]
+      - generic [ref=f2e75]:
+        - list "Situação do atendimento"
+        - group "Aparência" [ref=f2e76]:
+          - generic [ref=f2e78]:
+            - generic [ref=f2e79] [cursor=pointer]:
+              - radio "Sistema" [checked] [ref=f2e80]
+              - text: Sistema
+            - generic [ref=f2e83] [cursor=pointer]:
+              - radio "Claro" [ref=f2e84]
+              - text: Claro
+            - generic [ref=f2e91] [cursor=pointer]:
+              - radio "Escuro" [ref=f2e92]
+              - text: Escuro
+        - button "Atalhos do teclado" [ref=f2e95]
+        - button "Sair" [ref=f2e98]
+    - main [ref=f2e102]:
+      - generic [ref=f2e103]:
+        - generic [ref=f2e105]:
+          - heading "Conversas" [level=1] [ref=f2e107]
+          - status [ref=f2e108]:
+            - generic [ref=f2e109]: Carregando…
+        - paragraph [ref=f2e137]: Escolha uma conversa à esquerda para ler e responder.
+  - region "Notifications alt+T"
